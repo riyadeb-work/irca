@@ -206,30 +206,7 @@
 
       <label class="field-label mb-3">Select Ticket Category <span class="text-maroon">*</span></label>
       <div class="grid sm:grid-cols-3 gap-3" id="ticketGrid">
-        <label class="subject-chip flex items-center gap-3 border border-maroon/15 rounded-2xl p-4">
-          <input type="radio" name="ticketType" value="400" data-fee="400">
-          <span class="box"><svg class="w-3 h-3 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
-          <span class="flex-1">
-            <span class="block font-display font-semibold text-ink">Premium</span>
-            <span class="block text-ink/60 text-sm font-body">₹400 / seat</span>
-          </span>
-        </label>
-        <label class="subject-chip flex items-center gap-3 border border-maroon/15 rounded-2xl p-4">
-          <input type="radio" name="ticketType" value="300" data-fee="300">
-          <span class="box"><svg class="w-3 h-3 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
-          <span class="flex-1">
-            <span class="block font-display font-semibold text-ink">Standard</span>
-            <span class="block text-ink/60 text-sm font-body">₹300 / seat</span>
-          </span>
-        </label>
-        <label class="subject-chip flex items-center gap-3 border border-maroon/15 rounded-2xl p-4">
-          <input type="radio" name="ticketType" value="200" data-fee="200">
-          <span class="box"><svg class="w-3 h-3 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
-          <span class="flex-1">
-            <span class="block font-display font-semibold text-ink">General</span>
-            <span class="block text-ink/60 text-sm font-body">₹200 / seat</span>
-          </span>
-        </label>
+        <!-- Rendered from TICKET_CONFIG in script -->
       </div>
       
       <div class="mt-4">
@@ -361,6 +338,55 @@
 <script src="/scripts/layout.js"></script>
 
 <script>
+  // ==========================================
+  // JS CONFIGURATION BLOCK
+  // Enable (true) or disable (false) ticket categories here
+  // ==========================================
+  const TICKET_CONFIG = {
+    400: true,   // Premium  (₹400 / seat)
+    300: true,   // Standard (₹300 / seat)
+    200: false,  // General  (₹200 / seat)
+  };
+
+  const TICKET_TIERS = [
+    { value: '400', name: 'Premium',  fee: 400 },
+    { value: '300', name: 'Standard', fee: 300 },
+    { value: '200', name: 'General',  fee: 200 },
+  ];
+
+  const ticketGrid = document.getElementById('ticketGrid');
+
+  function renderTicketGrid() {
+    ticketGrid.innerHTML = TICKET_TIERS.map(({ value, name, fee }) => {
+      const enabled = TICKET_CONFIG[value] !== false;
+      const labelCls = enabled
+        ? 'subject-chip flex items-center gap-3 border border-maroon/15 rounded-2xl p-4'
+        : 'subject-chip disabled flex items-center gap-3 border border-ink/20 rounded-2xl p-4 cursor-not-allowed bg-ink/10 select-none';
+      const boxCls = enabled ? 'box' : 'box !border-ink/30 bg-ink/5 opacity-50';
+      const bodyCls = enabled ? 'flex-1' : 'flex-1 opacity-60';
+      const titleHtml = enabled
+        ? `<span class="block font-display font-semibold text-ink">${name}</span>`
+        : `<span class="flex items-center justify-between gap-1">
+             <span class="block font-display font-semibold text-ink/70">${name}</span>
+             <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-ink/70 bg-ink/15 border border-ink/20 px-2 py-0.5 rounded-full">All Booked</span>
+           </span>`;
+      const priceCls = enabled ? 'block text-ink/60 text-sm font-body' : 'block text-ink/50 text-sm font-body line-through';
+
+      return `
+        <label class="${labelCls}">
+          <input type="radio" name="ticketType" value="${value}" data-fee="${fee}" ${enabled ? '' : 'disabled'}>
+          <span class="${boxCls}"><svg class="w-3 h-3 text-cream" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
+          <span class="${bodyCls}">
+            ${titleHtml}
+            <span class="${priceCls}">₹${fee} / seat</span>
+          </span>
+        </label>
+      `;
+    }).join('');
+  }
+
+  renderTicketGrid();
+
   const revealEls = document.querySelectorAll('.reveal');
   const io = new IntersectionObserver((entries) => {
     entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
@@ -374,7 +400,7 @@
 
   function recalcAmount() {
     const selectedTicket = form.querySelector('input[name="ticketType"]:checked');
-    if (selectedTicket) {
+    if (selectedTicket && !selectedTicket.disabled) {
       const fee = Number(selectedTicket.dataset.fee);
       const count = Number(ticketCountSelect.value);
       amountDisplay.textContent = `₹${fee * count}`;
@@ -383,7 +409,9 @@
     }
   }
 
-  form.querySelectorAll('input[name="ticketType"]').forEach(el => el.addEventListener('change', recalcAmount));
+  ticketGrid.addEventListener('change', (e) => {
+    if (e.target.name === 'ticketType') recalcAmount();
+  });
   ticketCountSelect.addEventListener('change', recalcAmount);
 
   // File upload label
@@ -456,7 +484,9 @@
     if (!form.name.value.trim()) { errors.push("Please enter your name."); form.name.classList.add('field-error'); }
     if (!PHONE_REGEX.test(form.phone.value.trim())) { errors.push("Enter a valid 10-digit phone number."); form.phone.classList.add('field-error'); }
     const selectedTicket = form.querySelector('input[name="ticketType"]:checked');
-    if (!selectedTicket) { errors.push("Please select a ticket category."); }
+    if (!selectedTicket || selectedTicket.disabled || TICKET_CONFIG[selectedTicket.value] === false) {
+      errors.push("Please select an available ticket category.");
+    }
 
     if (errors.length > 0) {
       showToast(errors[0]);
